@@ -280,7 +280,13 @@
     "level": "secondary",
     "subject": "auto",
     "mode": "guide"
-   }
+   },
+   "research": "quick",
+   "quiz_n": 5,
+   "vision": "auto"
+  },
+  "progress": {
+   "days": {}
   }
  },
  "__feedback__": []
