@@ -22,6 +22,7 @@ import hashlib
 import hmac
 import math
 import random
+import secrets
 import unicodedata
 import zlib
 import socket
@@ -75,6 +76,7 @@ TEST_USERNAME = "test"
 TEST_PASSWORD = str(_secret("TEST_PASSWORD", "testsoftware"))
 
 SYSTEM_CONFIG_KEY = "__system_config__"
+SHARES_KEY = "__shares__"
 TRAFFIC_LOG_KEY = "__traffic_log__"
 BUG_REPORTS_KEY = "__bug_reports__"
 FEEDBACK_KEY = "__feedback__"
@@ -89,6 +91,12 @@ BUG_REPORTS_MAX = 50
 FEEDBACK_MAX = 100
 SECURITY_LOG_MAX = 300
 SECURITY_ALERTS_MAX = 200
+SHARE_ID_NBYTES = 16         # ~22 ký tự url-safe, đủ khó đoán
+SHARES_MAX_TOTAL = 1000      # tổng số liên kết lưu trong DB, cũ nhất bị dọn khi vượt
+SHARE_MSG_MAX = 200          # số tin nhắn tối đa đưa vào ảnh chụp chia sẻ
+SHARE_TEXT_MAX = 20000       # độ dài tối đa mỗi tin nhắn trong ảnh chụp
+SHARE_SOURCES_MAX = 10
+SHARE_QUIZ_MAX_Q = 30
 
 VN_TZ = timezone(timedelta(hours=7))
 
@@ -137,7 +145,7 @@ RATE_LIMITS = {
     "change_language": (10, 60), "change_theme": (20, 60),
     "login_attempt": (8, 300), "register_attempt": (5, 600),
     "bug_report": (3, 600), "feedback": (5, 300),
-    "save_memory": (10, 120), "retry_message": (5, 60), "upload_file": (12, 300),
+    "save_memory": (10, 120), "retry_message": (5, 60), "upload_file": (12, 300), "create_share": (10, 300),
 }
 
 BLOCK_DURATIONS = {"low": 0, "medium": 5 * 60, "high": 30 * 60, "critical": 24 * 3600}
@@ -448,7 +456,7 @@ def migrate_user_data(db_data: dict) -> tuple:
                 changed = True
     for key, dv in [(TRAFFIC_LOG_KEY, {}), (BUG_REPORTS_KEY, []), (FEEDBACK_KEY, []),
                     (SECURITY_LOG_KEY, []), (SECURITY_ALERTS_KEY, []), (BLOCKLIST_KEY, {}),
-                    (GUEST_QUOTAS_KEY, {}), (LTTP_SECURITY_KEY, {"history": []})]:
+                    (GUEST_QUOTAS_KEY, {}), (LTTP_SECURITY_KEY, {"history": []}), (SHARES_KEY, {})]:
         if key not in db_data:
             db_data[key] = dv
             changed = True
@@ -526,7 +534,7 @@ class GitHubStorage:
                                 "announcement": {"enabled": False, "title": "", "body": "", "updated_at": ""}},
             TRAFFIC_LOG_KEY: {}, BUG_REPORTS_KEY: [], FEEDBACK_KEY: [],
             SECURITY_LOG_KEY: [], SECURITY_ALERTS_KEY: [], BLOCKLIST_KEY: {},
-            GUEST_QUOTAS_KEY: {}, LTTP_SECURITY_KEY: {"history": []},
+            GUEST_QUOTAS_KEY: {}, LTTP_SECURITY_KEY: {"history": []}, SHARES_KEY: {},
         }
 
     @classmethod
@@ -2661,6 +2669,287 @@ def build_tts_html(text: str, c: dict, strings: dict) -> tuple:
 
 
 # ==========================================
+# 7g. CHIA SẺ HỘI THOẠI — tạo liên kết chỉ đọc, chụp lại đúng thời điểm chia sẻ
+# ==========================================
+def _share_snapshot(messages: list) -> list:
+    """Chụp lại hội thoại tại THỜI ĐIỂM HIỆN TẠI: không lưu tham chiếu, không tự cập nhật sau này."""
+    out = []
+    for m in (messages or [])[-SHARE_MSG_MAX:]:
+        role = m.get("role")
+        if role not in ("user", "assistant") or m.get("is_error"):
+            continue
+        item = {"role": role, "content": str(m.get("content", ""))[:SHARE_TEXT_MAX]}
+        if role == "user" and m.get("attachments"):
+            item["attachments"] = [{"name": str(a.get("name", ""))[:120],
+                                    "category": a.get("category", "other"), "ok": bool(a.get("ok"))}
+                                   for a in m["attachments"][:MAX_FILES]]
+        if role == "assistant":
+            srcs = [s_ for s_ in (m.get("sources") or []) if str(s_.get("url", "")).startswith(("http://", "https://"))]
+            if srcs:
+                item["sources"] = [{"title": str(s_.get("title", ""))[:140], "url": str(s_.get("url", ""))[:500]}
+                                   for s_ in srcs[:SHARE_SOURCES_MAX]]
+            q = m.get("quiz")
+            if q and q.get("questions"):
+                qs = [{"q": str(qq.get("q", ""))[:2000], "options": {k: str(v)[:1000] for k, v in (qq.get("options") or {}).items()},
+                      "answer": qq.get("answer", ""), "explain": str(qq.get("explain", ""))[:1000]}
+                     for qq in q["questions"][:SHARE_QUIZ_MAX_Q]]
+                item["quiz"] = {"title": str(q.get("title", ""))[:120], "questions": qs,
+                                "result": q.get("result"), "answers": q.get("answers")}
+        out.append(item)
+    return out
+
+
+def _prune_shares(db: dict):
+    shares = db.get(SHARES_KEY)
+    if not isinstance(shares, dict) or len(shares) <= SHARES_MAX_TOTAL:
+        return
+    extra = len(shares) - SHARES_MAX_TOTAL
+    for sid in sorted(shares, key=lambda k: shares[k].get("created_at", ""))[:extra]:
+        shares.pop(sid, None)
+
+
+def create_share(owner: str, chat_id: str, title: str, messages: list, lang: str):
+    """Ghi NGAY vào GitHub (hành động công bố rõ ràng của người dùng), bỏ qua quy tắc 'test = chỉ RAM'
+    vì một liên kết công khai vốn không thể chỉ tồn tại trong RAM của một phiên. -> (share_id, lỗi)."""
+    snap = _share_snapshot(messages)
+    if not snap:
+        return None, "empty"
+    db = GitHubStorage.load_db(force_refresh=True)
+    if SYSTEM_CONFIG_KEY not in db:
+        return None, "db_error"
+    shares = db.get(SHARES_KEY)
+    if not isinstance(shares, dict):
+        shares = {}
+        db[SHARES_KEY] = shares
+    sid = secrets.token_urlsafe(SHARE_ID_NBYTES)
+    while sid in shares:
+        sid = secrets.token_urlsafe(SHARE_ID_NBYTES)
+    shares[sid] = {"owner": owner or "", "chat_id": chat_id or "", "title": (title or "Chat").strip()[:80],
+                  "lang": lang, "created_at": _now_vn_iso(), "revoked": False, "views": 0, "messages": snap}
+    _prune_shares(db)
+    ok, msg = GitHubStorage.save_db(db)
+    if not ok:
+        return None, msg
+    st.session_state.setdefault("_my_shares", [])
+    if sid not in st.session_state["_my_shares"]:
+        st.session_state["_my_shares"].append(sid)
+    return sid, None
+
+
+def get_share(db: dict, sid: str):
+    rec = (db.get(SHARES_KEY, {}) or {}).get(sid)
+    return rec if rec and not rec.get("revoked") else None
+
+
+def find_share_for_chat(db: dict, owner: str, chat_id: str):
+    shares = db.get(SHARES_KEY, {}) or {}
+    cands = [(sid, r) for sid, r in shares.items()
+             if r.get("chat_id") == chat_id and r.get("owner") == owner and not r.get("revoked")]
+    cands.sort(key=lambda kv: kv[1].get("created_at", ""), reverse=True)
+    return cands[0] if cands else None
+
+
+def list_my_shares(db: dict, owner) -> list:
+    shares = db.get(SHARES_KEY, {}) or {}
+    ids = set(st.session_state.get("_my_shares", []))
+    if owner:
+        ids |= {sid for sid, r in shares.items() if r.get("owner") == owner}
+    rows = [(sid, shares[sid]) for sid in ids if sid in shares]
+    rows.sort(key=lambda kv: kv[1].get("created_at", ""), reverse=True)
+    return rows
+
+
+def revoke_share(sid: str) -> bool:
+    db = GitHubStorage.load_db(force_refresh=True)
+    rec = (db.get(SHARES_KEY, {}) or {}).get(sid)
+    if not rec:
+        return False
+    rec["revoked"] = True
+    ok, _ = GitHubStorage.save_db(db)
+    return ok
+
+
+def record_share_view(sid: str):
+    """Đếm lượt xem, không chặn hiển thị nếu lỗi; ghi bất đồng bộ để không làm chậm trang xem."""
+    try:
+        db = GitHubStorage.load_db()
+        rec = (db.get(SHARES_KEY, {}) or {}).get(sid)
+        if rec and not rec.get("revoked"):
+            rec["views"] = int(rec.get("views", 0)) + 1
+            save_db_async(db)
+    except Exception:
+        pass
+
+
+SHARE_LINK_TEMPLATE = """<!DOCTYPE html><html><head><meta charset="utf-8"><style>
+body{margin:0;font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,sans-serif;background:transparent;font-size:13px}
+.row{display:flex;gap:6px}
+input{flex:1;min-width:0;background:__CARD__;color:__TEXT__;border:1px solid __BORDER__;border-radius:8px;padding:7px 10px;font-size:13px}
+button{cursor:pointer;border:1px solid __ACCENT__;background:__ACCENT__;color:__ONACC__;border-radius:8px;padding:7px 12px;font-size:13px;white-space:nowrap}
+button:active{opacity:.8}
+.ok{color:__SUCCESS__;font-size:12px;margin-top:4px;height:14px}
+</style></head><body>
+<div class="row"><input id="u" readonly onclick="this.select()"><button id="b">__COPY__</button></div>
+<div class="ok" id="ok"></div>
+<script>
+var sid=__SID__;
+var url=window.parent.location.origin+window.parent.location.pathname+"?share="+sid;
+document.getElementById('u').value=url;
+document.getElementById('b').onclick=function(){
+  var ok=document.getElementById('ok');
+  function done(){ok.textContent=__COPIED__;setTimeout(function(){ok.textContent="";},1800);}
+  if(navigator.clipboard&&window.parent.isSecureContext){navigator.clipboard.writeText(url).then(done).catch(done);}
+  else{var i=document.getElementById('u');i.focus();i.select();try{document.execCommand('copy');}catch(e){}done();}
+};
+</script></body></html>"""
+
+
+def render_share_link_box(sid: str):
+    c = THEMES[get_theme()]
+    html_ = (SHARE_LINK_TEMPLATE.replace("__SID__", json.dumps(sid)).replace("__COPY__", json.dumps(t("share_copy")))
+             .replace("__COPIED__", json.dumps(t("share_copied")))
+             .replace("__CARD__", c["input_bg"]).replace("__TEXT__", c["text"]).replace("__BORDER__", c["border"])
+             .replace("__ACCENT__", c["accent"]).replace("__ONACC__", c["on_accent"]).replace("__SUCCESS__", c["success"]))
+    components.html(html_, height=58)
+
+
+@st.dialog("🔗")
+def share_dialog():
+    cid = st.session_state.get("share_chat_id")
+    chat = user_chats.get(cid) if cid else None
+    st.markdown(f"### {t('share_title')}")
+    if is_test:
+        st.info(t("share_test_blocked"))
+    elif chat:
+        st.caption(t("share_desc"))
+        msgs = (st.session_state.messages if cid == st.session_state.current_chat_id
+                else deserialize_messages(chat.get("messages", [])))
+        owner = st.session_state.user if (not is_guest and not is_test) else "guest"
+        db_now = GitHubStorage.load_db()
+        existing = None if st.session_state.get("_share_force_new") else find_share_for_chat(db_now, owner, cid)
+        if existing:
+            sid, rec = existing
+            render_share_link_box(sid)
+            st.caption(f"{t('share_created_at')}: {rec.get('created_at', '')} · 👁 {rec.get('views', 0)}")
+            c1, c2 = st.columns(2)
+            with c1:
+                if st.button(t("share_create_new"), key="share_new_btn", use_container_width=True):
+                    st.session_state["_share_force_new"] = True
+                    st.rerun()
+            with c2:
+                if st.button(t("share_revoke"), key="share_revoke_btn", use_container_width=True):
+                    if revoke_share(sid):
+                        st.session_state.pop("_share_force_new", None)
+                        st.toast(t("share_revoked_toast"), icon="🗑️")
+                        st.rerun()
+        else:
+            if enforce_rate_limit("create_share"):
+                with st.spinner("..."):
+                    sid, err = create_share(owner, cid, chat.get("title", "Chat"), msgs, lang)
+                st.session_state.pop("_share_force_new", None)
+                if not sid:
+                    st.error(t("share_empty") if err == "empty" else f"{t('share_error')} ({err})")
+                else:
+                    st.toast(t("share_created_toast"), icon="🔗")
+                    render_share_link_box(sid)
+    else:
+        st.caption(t("share_none"))
+    mine = list_my_shares(GitHubStorage.load_db(), None if (is_guest or is_test) else st.session_state.user)
+    if mine:
+        with st.expander(f"{t('share_my_links')} ({len(mine)})"):
+            for sid, rec in mine[:20]:
+                revoked = rec.get("revoked")
+                st.markdown(f"**{esc(rec.get('title', ''))}**" + (f" — _{t('share_revoked_notice')}_" if revoked else ""))
+                st.caption(f"{rec.get('created_at', '')} · 👁 {rec.get('views', 0)}")
+                if not revoked:
+                    render_share_link_box(sid)
+                    if st.button(t("share_revoke"), key=f"rvk_{sid}", use_container_width=True):
+                        revoke_share(sid)
+                        st.rerun()
+                st.divider()
+    if st.button(t("cancel"), key="share_close_btn", use_container_width=True):
+        st.rerun()
+
+
+def render_shared_quiz(quiz: dict):
+    st.markdown(f"#### 🎲 {esc(quiz.get('title') or t('quiz_title'))}")
+    res = quiz.get("result")
+    if res:
+        st.markdown(f"**{t('quiz_score')}:** {res.get('correct', 0)}/{res.get('total', 0)} ({res.get('percent', 0)}%)")
+    answers = quiz.get("answers") or {}
+    for qi, q in enumerate(quiz.get("questions", [])):
+        chosen = answers.get(str(qi)) or answers.get(qi)
+        with st.expander(f"{t('quiz_q')} {qi + 1}. " + re.sub(r"\s+", " ", q.get("q", ""))[:70]):
+            st.markdown(q.get("q", ""))
+            for L in "ABCD":
+                opt = (q.get("options") or {}).get(L, "")
+                mark = " ✅" if L == q.get("answer") else (" ⬅️" if L == chosen and L != q.get("answer") else "")
+                st.markdown(f"{L}. {opt}{mark}")
+            st.caption(f"{t('quiz_your')}: " + (chosen if chosen else t("quiz_skipped")))
+            if q.get("explain"):
+                st.caption(q["explain"])
+
+
+def render_shared_chat_page(db: dict, sid: str):
+    _, col_opts = st.columns([3, 2])
+    with col_opts:
+        c1, c2 = st.columns(2)
+        with c1:
+            cur_lang = st.session_state.language
+            lc = st.selectbox("🌐", ["vi", "en"], index=0 if cur_lang == "vi" else 1,
+                              format_func=lambda x: "🇻🇳 VI" if x == "vi" else "🇬🇧 EN",
+                              key="share_lang_sel", label_visibility="collapsed")
+            if lc != cur_lang:
+                st.session_state.language = lc
+                st.rerun()
+        with c2:
+            cur_theme = get_theme()
+            nt = st.selectbox("🎨", ["light", "dark"], index=0 if cur_theme == "light" else 1,
+                              format_func=lambda x: t(f"theme_{x}"), key="share_theme_sel",
+                              label_visibility="collapsed")
+            if nt != cur_theme:
+                set_theme(nt)
+                st.rerun()
+    render_brand_header(True)
+    st.markdown(f'<div class="update-notice">👁 {t("share_view_banner")}</div>', unsafe_allow_html=True)
+    rec = get_share(db, sid)
+    if not rec:
+        st.markdown(f'<div class="lttp-error-card">{t("share_not_found")}</div>', unsafe_allow_html=True)
+    else:
+        record_share_view(sid)
+        st.markdown(f"### {esc(rec.get('title') or 'Chat')}")
+        n_msg = len(rec.get("messages", []))
+        st.markdown(f'<div class="status-strip">🕐 {esc(rec.get("created_at", ""))} · 💬 {n_msg} '
+                    f'{"tin nhắn" if st.session_state.language == "vi" else "messages"}</div>', unsafe_allow_html=True)
+        for m in rec.get("messages", []):
+            role = m.get("role")
+            with st.chat_message(role):
+                if m.get("quiz"):
+                    render_shared_quiz(m["quiz"])
+                    continue
+                st.markdown(m.get("content", ""))
+                if role == "user" and m.get("attachments"):
+                    chips = "".join(f'<span class="file-chip">📎 {esc(a.get("name", ""))} · '
+                                    f'{esc(doc_cat_label(a.get("category", "other"), st.session_state.language))}</span>'
+                                    for a in m["attachments"])
+                    st.markdown(f'<div class="file-chips">{chips}</div>', unsafe_allow_html=True)
+                if role == "assistant":
+                    srcs = m.get("sources") or []
+                    if srcs:
+                        with st.expander(f"{t('sources_label')} ({len(srcs)})"):
+                            for i, s_ in enumerate(srcs, 1):
+                                ttl = esc(re.sub(r"[\[\]]", "", s_.get("title") or s_.get("url") or "")[:100])
+                                st.markdown(f"[{i}] [{ttl}]({s_['url']})")
+                    st.markdown(f'<div class="ai-disclaimer">✍️ {DISCLAIMER.get(st.session_state.language, DISCLAIMER["en"])}</div>',
+                               unsafe_allow_html=True)
+    st.divider()
+    st.markdown(f"<p style='text-align:center;color:var(--text-muted);font-size:.85rem;'>{t('share_footer_note')}</p>",
+               unsafe_allow_html=True)
+    st.markdown(f"<p style='text-align:center;'><a href='?' style='color:var(--accent);font-weight:700;"
+               f"text-decoration:none;'>🚀 {t('share_open_app')}</a></p>", unsafe_allow_html=True)
+
+
+# ==========================================
 # 8. i18n  (key -> (tiếng Việt, English))
 # ==========================================
 T = {
@@ -2908,6 +3197,27 @@ T = {
     "tts_voice": ("Giọng", "Voice"), "tts_speed": ("Tốc độ", "Speed"),
     "tts_unsupported": ("Trình duyệt này không hỗ trợ đọc văn bản (speechSynthesis).", "This browser does not support speech synthesis."),
     "tts_empty": ("Chưa có văn bản để đọc.", "Nothing to read yet."), "tts_slow": ("Chậm", "Slow"),
+    "share_btn": ("Chia sẻ cuộc trò chuyện này", "Share this conversation"),
+    "share_title": ("🔗 Chia sẻ cuộc trò chuyện", "🔗 Share conversation"),
+    "share_desc": ("Tạo một liên kết chỉ xem cho người khác — họ không cần đăng nhập. Liên kết là ẢNH CHỤP tại thời điểm tạo, không tự cập nhật khi bạn trò chuyện tiếp.",
+                   "Create a view-only link for others — no login needed. The link is a SNAPSHOT at the moment you create it; it will not update as you keep chatting."),
+    "share_test_blocked": ("Chế độ Test chỉ lưu trong bộ nhớ tạm nên không thể tạo liên kết công khai. Hãy đăng nhập hoặc dùng chế độ Khách.",
+                           "Test mode only keeps data in RAM, so a public link can't be created. Please log in or use Guest mode."),
+    "share_none": ("Hãy mở một cuộc trò chuyện rồi bấm biểu tượng 🔗 bên cạnh để chia sẻ.", "Open a conversation and tap the 🔗 icon next to it to share."),
+    "share_created_at": ("Tạo lúc", "Created"), "share_create_new": ("🔄 Tạo liên kết mới", "🔄 Create new link"),
+    "share_revoke": ("🗑️ Thu hồi", "🗑️ Revoke"), "share_revoked_toast": ("Đã thu hồi liên kết.", "Link revoked."),
+    "share_created_toast": ("Đã tạo liên kết chia sẻ!", "Share link created!"),
+    "share_error": ("❌ Không tạo được liên kết.", "❌ Could not create the link."),
+    "share_empty": ("⚠️ Cuộc trò chuyện chưa có nội dung để chia sẻ.", "⚠️ Nothing in this chat to share yet."),
+    "share_my_links": ("📋 Liên kết đã tạo", "📋 Links you've created"),
+    "share_revoked_notice": ("đã thu hồi", "revoked"),
+    "share_copy": ("📋 Sao chép", "📋 Copy"), "share_copied": ("✅ Đã sao chép!", "✅ Copied!"),
+    "share_view_banner": ("Bạn đang xem bản chia sẻ chỉ đọc — không cần đăng nhập.", "You're viewing a read-only shared chat — no login needed."),
+    "share_not_found": ("❌ Liên kết không tồn tại hoặc đã bị thu hồi.", "❌ This link doesn't exist or has been revoked."),
+    "share_footer_note": ("Đây là ảnh chụp cuộc trò chuyện tại thời điểm chia sẻ; nội dung từ A.I nên được kiểm chứng trước khi sử dụng.",
+                          "This is a snapshot of the conversation at the time it was shared; AI content should be verified before use."),
+    "share_open_app": ("Mở LTTP AI Study", "Open LTTP AI Study"),
+    "share_links_btn": ("🔗 Liên kết đã chia sẻ", "🔗 Shared links"),
 }
 
 
@@ -3589,6 +3899,11 @@ if not db_data or SYSTEM_CONFIG_KEY not in db_data:
     if st.button("🔄 Thử lại / Retry", key="db_retry_btn"):
         GitHubStorage.load_db(force_refresh=True)
         st.rerun()
+    st.stop()
+
+_share_qp = st.query_params.get("share")
+if _share_qp:
+    render_shared_chat_page(db_data, _share_qp)
     st.stop()
 
 system_config = db_data.get(SYSTEM_CONFIG_KEY, {})
@@ -4567,12 +4882,19 @@ with st.sidebar:
             label = f"{'📌' if cid == st.session_state.current_chat_id else '💬'} {item.get('title', t('new_chat'))}"
             if multi_chat.is_running(cid):
                 label += " ⚙️"
-            cc, cd = st.columns([0.8, 0.2])
+            cc, cs, cd = st.columns([0.64, 0.18, 0.18])
             if cc.button(label[:60], key=f"sel_{cid}", use_container_width=True):
                 st.session_state.current_chat_id = cid
                 st.session_state.messages = deserialize_messages(item.get("messages", []))
                 st.session_state._msgs_chat_id = cid
                 st.rerun()
+            if cs.button("🔗", key=f"shr_{cid}", help=t("share_btn")):
+                if is_test:
+                    st.toast(t("share_test_blocked"), icon="🔒")
+                else:
+                    st.session_state.update(share_chat_id=cid, share_open=True)
+                    st.session_state.pop("_share_force_new", None)
+                    st.rerun()
             if cd.button("🗑️", key=f"del_{cid}", help=t("delete_chat_tooltip")):
                 if enforce_rate_limit("delete_chat"):
                     multi_chat.cleanup(cid)
@@ -4591,6 +4913,10 @@ with st.sidebar:
     st.divider()
     if st.button(t("progress_btn"), use_container_width=True, key="progress_open_btn"):
         st.session_state.progress_open = True
+        st.rerun()
+    if not is_test and st.button(t("share_links_btn"), use_container_width=True, key="share_links_open_btn"):
+        st.session_state.update(share_chat_id=None, share_open=True)
+        st.session_state.pop("_share_force_new", None)
         st.rerun()
     with st.expander(t("files_title")):
         render_files_panel()
@@ -4902,6 +5228,9 @@ def live_stream_view(chat_id: str):
 if st.session_state.get("progress_open"):
     st.session_state.progress_open = False
     progress_dialog()
+if st.session_state.get("share_open"):
+    st.session_state.share_open = False
+    share_dialog()
 if st.session_state.get("bug_report_open"):
     st.session_state.bug_report_open = False
     bug_report_dialog()
