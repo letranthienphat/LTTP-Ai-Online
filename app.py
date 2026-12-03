@@ -2574,115 +2574,7 @@ def progress_summary(store: dict) -> dict:
 
 
 # ==========================================
-# 7f. TTS (Web Speech API chạy trong trình duyệt)
-# ==========================================
-def extract_english_text(md: str) -> str:
-    t_ = re.sub(r"```.*?```", " ", md or "", flags=re.S)
-    t_ = re.sub(r"\$\$.*?\$\$|\$[^$\n]+\$", " ", t_, flags=re.S)
-    t_ = re.sub(r"[*_`#>|]", " ", t_)
-    segs = []
-    for line in t_.splitlines():
-        toks = line.split()
-        run, start = [], 0
-        for i, tok in enumerate(toks + [None]):
-            ok = tok is not None and tok.isascii() and re.search(r"[A-Za-z]", tok) is not None
-            if ok:
-                if not run:
-                    start = i
-                run.append(tok)
-            else:
-                if len(run) >= 2 or (len(run) == 1 and start == 0 and len(re.sub(r"\W", "", run[0])) >= 3):
-                    seg = " ".join(run).strip(" -–—:;,")
-                    seg = re.sub(r"^\s*[A-Za-z]{1,12}:\s+", "", seg)
-                    if seg:
-                        segs.append(seg)
-                run = []
-    seen, out = set(), []
-    for s_ in segs:
-        if s_.lower() not in seen:
-            seen.add(s_.lower())
-            out.append(s_)
-    return "\n".join(out[:60])
-
-
-TTS_TEMPLATE = """<!DOCTYPE html><html><head><meta charset="utf-8"><style>
-body{margin:0;font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,sans-serif;background:__BG__;color:__TEXT__;font-size:14px}
-.bar{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin-bottom:8px}
-button{cursor:pointer;border:1px solid __BORDER__;background:__CARD__;color:__TEXT__;border-radius:8px;padding:6px 12px;font-size:13px;transition:all .15s}
-button:hover{background:__ACCENT__;color:__ONACC__;border-color:__ACCENT__}
-button.p{background:__ACCENT__;color:__ONACC__;border-color:__ACCENT__}
-select,input[type=range]{background:__CARD__;color:__TEXT__;border:1px solid __BORDER__;border-radius:6px;padding:4px;max-width:210px}
-label{color:__MUTED__;font-size:12px}
-.l{display:flex;gap:6px;align-items:flex-start;padding:6px 8px;border:1px solid __BORDER__;border-radius:8px;margin-bottom:6px;background:__CARD__;transition:background .2s,border-color .2s}
-.l.on{border-color:__ACCENT__;background:__SOFT__}
-.t{flex:1;line-height:1.45;word-break:break-word}
-.l button{padding:3px 8px}
-</style></head><body><div id="app"></div><script>
-(function(){
-var LINES=__LINES__, S=__STR__;
-var app=document.getElementById('app');
-if(!('speechSynthesis' in window)){app.textContent=S.unsupported;return;}
-if(!LINES.length){app.textContent=S.empty;return;}
-var synth=window.speechSynthesis, stopFlag=false;
-app.innerHTML='<div class="bar"><button class="p" id="all"></button><button id="stop"></button><label id="vl"></label><select id="voice"></select><label id="rl"></label><input type="range" id="rate" min="0.5" max="1.5" step="0.1" value="0.9"></div><div id="list"></div>';
-document.getElementById('all').textContent=S.playAll;
-document.getElementById('stop').textContent=S.stop;
-document.getElementById('vl').textContent=S.voice;
-document.getElementById('rl').textContent=S.speed;
-var sel=document.getElementById('voice'), rate=document.getElementById('rate'), list=document.getElementById('list');
-function populate(){
-  var vs=synth.getVoices().filter(function(v){return /^(en|vi)/i.test(v.lang);});
-  sel.innerHTML='';
-  vs.forEach(function(v){var o=document.createElement('option');o.value=v.name;o.textContent=v.name+' ('+v.lang+')';sel.appendChild(o);});
-  var pref=vs.filter(function(v){return /en-US/i.test(v.lang);})[0]||vs[0];
-  if(pref)sel.value=pref.name;
-}
-populate(); if(synth.onvoiceschanged!==undefined)synth.onvoiceschanged=populate;
-var rows=[];
-function mark(i){rows.forEach(function(r,k){r.className='l'+(k===i?' on':'');});}
-function speak(text,r,done){
-  var u=new SpeechSynthesisUtterance(text);
-  var v=synth.getVoices().filter(function(x){return x.name===sel.value;})[0];
-  if(v){u.voice=v;u.lang=v.lang;}else{u.lang='en-US';}
-  u.rate=r;
-  u.onend=function(){if(done)done();};
-  u.onerror=function(){if(done)done();};
-  synth.speak(u);
-}
-function playOne(i,r){stopFlag=true;synth.cancel();mark(i);setTimeout(function(){stopFlag=false;speak(LINES[i],r,function(){mark(-1);});},60);}
-function playAll(){
-  stopFlag=true;synth.cancel();
-  setTimeout(function(){
-    stopFlag=false;var i=0;
-    var next=function(){if(stopFlag||i>=LINES.length){mark(-1);return;}mark(i);speak(LINES[i++],parseFloat(rate.value),next);};
-    next();
-  },60);
-}
-document.getElementById('all').onclick=playAll;
-document.getElementById('stop').onclick=function(){stopFlag=true;synth.cancel();mark(-1);};
-LINES.forEach(function(txt,i){
-  var d=document.createElement('div');d.className='l';
-  var b1=document.createElement('button');b1.textContent='\\u25B6';b1.onclick=function(){playOne(i,parseFloat(rate.value));};
-  var b2=document.createElement('button');b2.textContent='\\uD83D\\uDC22';b2.title=S.slow;b2.onclick=function(){playOne(i,0.6);};
-  var t=document.createElement('div');t.className='t';t.textContent=txt;
-  d.appendChild(b1);d.appendChild(b2);d.appendChild(t);list.appendChild(d);rows.push(d);
-});
-})();
-</script></body></html>"""
-
-
-def build_tts_html(text: str, c: dict, strings: dict) -> tuple:
-    lines = [l.strip()[:220] for l in re.split(r"\n+|(?<=[.!?])\s+", text or "") if l and l.strip()][:40]
-    html = (TTS_TEMPLATE.replace("__LINES__", json.dumps(lines).replace("<", "\\u003c"))
-            .replace("__STR__", json.dumps(strings).replace("<", "\\u003c"))
-            .replace("__BG__", c["bg"]).replace("__TEXT__", c["text"]).replace("__BORDER__", c["border"])
-            .replace("__CARD__", c["card"]).replace("__ACCENT__", c["accent"]).replace("__ONACC__", c["on_accent"])
-            .replace("__MUTED__", c["text_muted"]).replace("__SOFT__", c["accent_soft"]))
-    return html, min(120 + 42 * min(len(lines), 6), 400)
-
-
-# ==========================================
-# 7g. CHIA SẺ HỘI THOẠI — tạo liên kết chỉ đọc, chụp lại đúng thời điểm chia sẻ
+# 7f. CHIA SẺ HỘI THOẠI — tạo liên kết chỉ đọc, chụp lại đúng thời điểm chia sẻ
 # ==========================================
 def _share_snapshot(messages: list) -> list:
     """Chụp lại hội thoại tại THỜI ĐIỂM HIỆN TẠI: không lưu tham chiếu, không tự cập nhật sau này."""
@@ -3225,14 +3117,6 @@ T = {
                          "No Unicode font found, so accents were dropped in the PDF. Use .md for full text."),
     "export_ready": ("Tệp đã sẵn sàng", "File ready"),
     "export_anki_help": ("Anki: Tệp → Nhập → chọn tệp .txt này (phân tách bằng tab, HTML bật).", "Anki: File → Import → choose this .txt (tab-separated, HTML on)."),
-    "tts_title": ("🔊 Phát âm tiếng Anh (TTS)", "🔊 English pronunciation (TTS)"),
-    "tts_desc": ("Dùng giọng đọc của trình duyệt. Tự lấy phần tiếng Anh từ câu trả lời gần nhất; bạn có thể sửa hoặc dán thêm.",
-                 "Uses your browser voices. English parts of the latest answer are picked automatically; edit or paste more."),
-    "tts_text_label": ("Văn bản tiếng Anh:", "English text:"),
-    "tts_play_all": ("▶ Đọc tất cả", "▶ Play all"), "tts_stop": ("⏹ Dừng", "⏹ Stop"),
-    "tts_voice": ("Giọng", "Voice"), "tts_speed": ("Tốc độ", "Speed"),
-    "tts_unsupported": ("Trình duyệt này không hỗ trợ đọc văn bản (speechSynthesis).", "This browser does not support speech synthesis."),
-    "tts_empty": ("Chưa có văn bản để đọc.", "Nothing to read yet."), "tts_slow": ("Chậm", "Slow"),
     "share_btn": ("Chia sẻ cuộc trò chuyện này", "Share this conversation"),
     "share_title": ("🔗 Chia sẻ cuộc trò chuyện", "🔗 Share conversation"),
     "share_desc": ("Tạo một liên kết chỉ xem cho người khác — họ không cần đăng nhập. Liên kết là ẢNH CHỤP tại thời điểm tạo, không tự cập nhật khi bạn trò chuyện tiếp.",
@@ -4590,7 +4474,7 @@ def increment_guest_quota(db: dict):
 
 
 # ==========================================
-# 21b. TỆP ĐÍNH KÈM / TIẾN ĐỘ / QUIZ / EXPORT / TTS
+# 21b. TỆP ĐÍNH KÈM / TIẾN ĐỘ / QUIZ / EXPORT
 # ==========================================
 sweep_runtime()
 
@@ -4831,22 +4715,6 @@ def render_files_panel():
     st.caption(f"{t('files_caps')}: ✅ Vision OCR · {'✅' if caps['pypdf'] else '⚪'} pypdf · {'✅' if caps['tesseract'] else '⚪'} tesseract · "
                f"{'✅' if caps['pillow'] else '⚪'} Pillow")
     st.caption(t("files_supported") + ", ".join(ALLOWED_FILE_TYPES))
-
-
-def render_tts_panel():
-    msgs = st.session_state.messages
-    if not msgs and prefs["study"]["subject"] != "english":
-        return
-    last = next((m for m in reversed(msgs) if m.get("role") == "assistant" and not m.get("is_error") and not m.get("quiz")), None)
-    default = extract_english_text(last.get("content", "")) if last else ""
-    with st.expander(t("tts_title")):
-        st.caption(t("tts_desc"))
-        txt = st.text_area(t("tts_text_label"), value=default, height=100,
-                           key=f"tts_text_{st.session_state.current_chat_id}_{len(msgs)}")
-        strings = {"playAll": t("tts_play_all"), "stop": t("tts_stop"), "voice": t("tts_voice"), "speed": t("tts_speed"),
-                   "unsupported": t("tts_unsupported"), "empty": t("tts_empty"), "slow": t("tts_slow")}
-        html_, height_ = build_tts_html(txt, THEMES[_current_theme], strings)
-        components.html(html_, height=height_, scrolling=True)
 
 
 # ==========================================
@@ -5384,8 +5252,6 @@ for _idx, _msg in enumerate(st.session_state.messages):
 
 if _running_here:
     live_stream_view(_cid_now)
-
-render_tts_panel()
 
 # ---- Công cụ học tập đang chọn + ô nhập
 _action = st.session_state.get("active_action")
