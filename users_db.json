@@ -197,6 +197,16 @@
      "device": "87ff4a58-bb4e-4cfb-af63-af11d4f26fe0"
     }
    ]
+  },
+  "2026-12-03": {
+   "visits": [
+    {
+     "time": "2026-12-03 17:30:44",
+     "label": "phát",
+     "role": "user",
+     "device": "546a1e45-2ff9-40ee-913f-a3d747339160"
+    }
+   ]
   }
  },
  "__bug_reports__": [],
@@ -291,7 +301,8 @@
    "76e0d710-385d-418c-85b5-86646827363d",
    "9061f3c1-1c87-48e2-82ab-fd74fdee6eab",
    "571b0c09-4a8d-4cc8-b81a-4e50ef120488",
-   "87ff4a58-bb4e-4cfb-af63-af11d4f26fe0"
+   "87ff4a58-bb4e-4cfb-af63-af11d4f26fe0",
+   "546a1e45-2ff9-40ee-913f-a3d747339160"
   ],
   "language": "vi",
   "terms_accepted": true,
