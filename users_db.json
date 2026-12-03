@@ -295,7 +295,16 @@
  "phát": {
   "password": "v2$e87770ab78c7b5370bd170bb7b8ae585$3d347b85f2fd5ec9a0f182d570a406e71ea71abca5db583f064f7cb49ac67920",
   "custom_instructions": "",
-  "chats": {},
+  "chats": {
+   "323f244a-4d9f-4c71-aa6e-c85d974cf5bb": {
+    "title": "Xin chào, bạn có thể làm gì?",
+    "messages": "TFRUUENIQVQCVpVu1u9si66bwPGh_I29kp3fsUOZ1OKo4jFnop_AtQTphBMX1l_i7qr9J70zESgMPQNEj46BIT-yU3Zz6vEs6eV2nQNuLGBUuWkaCyplRpha7rphMBb1BPT2BQ3FBKCh0lCSzWCv1LHw24c=",
+    "summary": "",
+    "created_at": "2026-12-03T18:04:26.764072+07:00",
+    "updated_at": "2026-12-03T18:04:26.776146+07:00",
+    "_encrypted": true
+   }
+  },
   "remembered_devices": [
    "6ef354b0-ed60-41b8-9caa-8dd448186775",
    "e38d2a8b-bf4f-4af8-8bd3-3669c4e2993b",
@@ -340,6 +349,15 @@
      "quiz_correct": 0,
      "subjects": {
       "other": 1
+     }
+    },
+    "2026-12-03": {
+     "msgs": 1,
+     "solved": 0,
+     "quiz_total": 0,
+     "quiz_correct": 0,
+     "subjects": {
+      "literature": 1
      }
     }
    }
