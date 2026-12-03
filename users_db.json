@@ -217,6 +217,12 @@
      "label": "phát",
      "role": "user",
      "device": "71c3c841-ba18-449d-8bb0-a58f39665e55"
+    },
+    {
+     "time": "2026-12-03 19:37:42",
+     "label": "phát",
+     "role": "user",
+     "device": "8df5aeb6-e4b9-4d3d-91f1-e512f40acb53"
     }
    ]
   }
@@ -316,7 +322,8 @@
    "87ff4a58-bb4e-4cfb-af63-af11d4f26fe0",
    "546a1e45-2ff9-40ee-913f-a3d747339160",
    "63147509-f187-4958-b185-c2026bad1840",
-   "71c3c841-ba18-449d-8bb0-a58f39665e55"
+   "71c3c841-ba18-449d-8bb0-a58f39665e55",
+   "8df5aeb6-e4b9-4d3d-91f1-e512f40acb53"
   ],
   "language": "vi",
   "terms_accepted": true,
