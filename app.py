@@ -2914,7 +2914,7 @@ T = {
     "no_api_key": ("⚠️ Chưa cấu hình dịch vụ A.I (GEMINI_API_KEY).", "⚠️ No AI service configured."),
     "ai_typing": ("LTTP A.I Study đang suy nghĩ...", "LTTP A.I Study is thinking..."),
     "think_a": ("LTTP A.I Study đang suy nghĩ...", "LTTP A.I Study is thinking..."),
-    "think_b": ("LTTP A.I Study đang vắt óc...", "LTTP A.I Study is racking its brain..."),
+    "think_b": ("LTTP A.I Study đang vắt óc suy nghĩ...", "LTTP A.I Study is racking its brain..."),
     "think_c": ("LTTP A.I Study đang chạy hết công suất...", "LTTP A.I Study is running at full capacity..."),
     "ai_both": ("Đang đọc tệp & tra cứu...", "Reading files & searching..."),
     "ai_searching": ("Đang tra cứu tài liệu...", "Looking things up..."),
