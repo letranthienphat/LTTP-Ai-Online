@@ -10,118 +10,6 @@
   }
  },
  "__traffic_log__": {
-  "2026-11-05": {
-   "visits": [
-    {
-     "time": "2026-11-05 18:39:14",
-     "label": "phát",
-     "role": "user",
-     "device": "6ef354b0-ed60-41b8-9caa-8dd448186775"
-    },
-    {
-     "time": "2026-11-05 19:05:51",
-     "label": "phát",
-     "role": "user",
-     "device": "a158f83d-6e10-43b7-80e2-f420da79268d"
-    },
-    {
-     "time": "2026-11-05 21:16:05",
-     "label": "phát",
-     "role": "user",
-     "device": "5e92b254-ccb1-44f4-81ba-de7bd62a45a2"
-    }
-   ]
-  },
-  "2026-11-12": {
-   "visits": [
-    {
-     "time": "2026-11-12 17:18:44",
-     "label": "guest",
-     "role": "guest",
-     "device": "aa5a33fa-21e5-44fd-abe6-dc88e4436278"
-    },
-    {
-     "time": "2026-11-12 18:01:33",
-     "label": "phát",
-     "role": "user",
-     "device": "5e92b254-ccb1-44f4-81ba-de7bd62a45a2"
-    },
-    {
-     "time": "2026-11-12 18:01:47",
-     "label": "Admin",
-     "role": "admin",
-     "device": "5e92b254-ccb1-44f4-81ba-de7bd62a45a2"
-    },
-    {
-     "time": "2026-11-12 18:17:30",
-     "label": "Admin",
-     "role": "admin",
-     "device": "e38d2a8b-bf4f-4af8-8bd3-3669c4e2993b"
-    },
-    {
-     "time": "2026-11-12 18:17:56",
-     "label": "phát",
-     "role": "user",
-     "device": "e38d2a8b-bf4f-4af8-8bd3-3669c4e2993b"
-    }
-   ]
-  },
-  "2026-11-13": {
-   "visits": [
-    {
-     "time": "2026-11-13 07:22:21",
-     "label": "guest",
-     "role": "guest",
-     "device": "55250d40-4d01-4589-8de1-675fec5da509"
-    }
-   ]
-  },
-  "2026-11-18": {
-   "visits": [
-    {
-     "time": "2026-11-18 05:21:42",
-     "label": "phát",
-     "role": "user",
-     "device": "c0cac621-692d-4401-b024-4af93393ab59"
-    },
-    {
-     "time": "2026-11-18 17:26:28",
-     "label": "phát",
-     "role": "user",
-     "device": "76e0d710-385d-418c-85b5-86646827363d"
-    },
-    {
-     "time": "2026-11-18 17:32:37",
-     "label": "guest",
-     "role": "guest",
-     "device": "76e0d710-385d-418c-85b5-86646827363d"
-    },
-    {
-     "time": "2026-11-18 17:41:30",
-     "label": "phát",
-     "role": "user",
-     "device": "ef66dc5b-713f-4128-a4d5-0dd1d2afbb69"
-    },
-    {
-     "time": "2026-11-18 17:56:55",
-     "label": "phát",
-     "role": "user",
-     "device": "cd24234d-ef6f-46b2-aae3-31d403aac4c0"
-    },
-    {
-     "time": "2026-11-18 17:58:48",
-     "label": "phát",
-     "role": "user",
-     "device": "dd5243dc-cc13-4e71-9709-4698146dc23b"
-    },
-    {
-     "time": "2026-11-18 18:45:02",
-     "label": "phát",
-     "role": "user",
-     "device": "9061f3c1-1c87-48e2-82ab-fd74fdee6eab"
-    }
-   ]
-  },
   "2026-11-24": {
    "visits": [
     {
@@ -223,6 +111,16 @@
      "label": "phát",
      "role": "user",
      "device": "8df5aeb6-e4b9-4d3d-91f1-e512f40acb53"
+    }
+   ]
+  },
+  "2026-12-23": {
+   "visits": [
+    {
+     "time": "2026-12-23 14:35:38",
+     "label": "phát",
+     "role": "user",
+     "device": "363b8d7c-3db8-4e13-bed1-399ca6ac00e1"
     }
    ]
   }
@@ -332,7 +230,8 @@
    "546a1e45-2ff9-40ee-913f-a3d747339160",
    "63147509-f187-4958-b185-c2026bad1840",
    "71c3c841-ba18-449d-8bb0-a58f39665e55",
-   "8df5aeb6-e4b9-4d3d-91f1-e512f40acb53"
+   "8df5aeb6-e4b9-4d3d-91f1-e512f40acb53",
+   "363b8d7c-3db8-4e13-bed1-399ca6ac00e1"
   ],
   "language": "vi",
   "terms_accepted": true,
