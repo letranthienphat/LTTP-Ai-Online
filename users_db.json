@@ -218,10 +218,10 @@
   "chats": {
    "059dc819-972d-420e-abfa-b89849c4ea85": {
     "title": "mình có vài câu đố cho bạn",
-    "messages": "TFRUUENIQVQCnnR6EghsPnBJ5IczIPFByyIVBYnnfVwoOI5whVGk7Qp8RmuKJiuidjuKEOw8fG7StCVNDTc6ZJO_XEE6sQY81MJ_0m3sG96DFlSakvLRbi1us2lbnmf91Bpk0Z3l0F8c3v2qe5tL3Do1cCXSq_Xvirbg6VtwOu_5dfB-AEHtcFM3FguJtxRjtwqN0ecREjXJHc5cMila_1PUvLggvI7l_bRYfoYLnooKDxiK2Y9SwjpISScBxHTdd2lsf3_Z40PrELfMFZF0BdPrZ629WgP5n-5_V_Um3DStscwn-Ubtv2Kqd-pu_-hcFrsr5yZo3Bkfu_7SWegJGWbVOpJ0FeoEBKHMnFUM",
+    "messages": "TFRUUENIQVQCxNnJiLHHOLLWIWnKaO0izQIYYZ4f2yKrVCEGtuL0A1jl6lImGuRb_nqjeub2-CeIMMwvG4auontzK4eE8-zj-TjaRfYfM4DvlQnNB5GQKxOoVmoxQJ6fM9IAtsnmTqD0aC-n1M9Wh2BuKj6JnMJ5vSZiJQk0V-Fo2idTRJfkRukaj7B7EiuP97SJRgAbMa_JqbbbAjmaP2ikyEjNA2vcDPV1RscaxSrJ8bruDyGtr1l03ghrC1xCVh72hsKarVvPZg1pkWMcnZKwAUTNSHqwMkhVx2vtvF4CC90af2ZTEMl68WFa70iUUCN_62awZp03jj0a110Uodi3-PCDWObjlxG8-uYrL2KN1K0W_LkamOhh-FyLXyp1jENoiakhiOvEZ72NpveMBvaAIwm14EDjOpuMuH8GrpGnfBcajVyW3fWhe0JCKxfSvF8=",
     "summary": "",
     "created_at": "2026-12-24T10:16:32.224757+07:00",
-    "updated_at": "2026-12-24T10:16:54.407338+07:00",
+    "updated_at": "2026-12-24T10:17:45.709180+07:00",
     "_encrypted": true
    }
   },
@@ -286,12 +286,12 @@
      }
     },
     "2026-12-24": {
-     "msgs": 1,
+     "msgs": 2,
      "solved": 0,
      "quiz_total": 0,
      "quiz_correct": 0,
      "subjects": {
-      "other": 1
+      "other": 2
      }
     }
    }
