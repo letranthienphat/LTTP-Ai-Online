@@ -1,2 +1,2 @@
 # LTTP-AI-ONLINE
-Visit at "lttp-ai-online.streamlit.app"
+Visit at "zenybyte-ai-online.streamlit.app"
