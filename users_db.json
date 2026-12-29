@@ -183,12 +183,12 @@
   "custom_instructions": "",
   "chats": {
    "f67842c2-72ee-4397-98b5-5d32f6a2ffe6": {
-    "title": "Canh dùm tôi con vẹt nhá🦜",
-    "title_ai": false,
-    "messages": "TFRUUENIQVQCZXyQpOitq_I6ety1ChgoPHrB4zTT5Axq8OwQ7NGtGagh6wUaElEGdmLINO6bY95PIrKB297K8biWedx6JF_aeH2Y2N8Q-AP3CVFZmi9FkpUmf9JxR34aKHBqzYXehk-PBAA4cXQ9vII=",
+    "title": "Nhờ canh hộ vẹt",
+    "title_ai": true,
+    "messages": "TFRUUENIQVQCRRasB8wmfTTiQhSe-KJJGA3LneqaDrRjXH_v6XOlp2oXDPKJmrMQ-jDncr1nDcHxaR1HQcsl5eRY2wPlws-6x4VONBe80rOV5C7Z1WAOzpYvH1x3U41ySfgp2d4ikgCGw942ryk08bA=",
     "summary": "",
     "created_at": "2026-12-30T06:09:40.943494+07:00",
-    "updated_at": "2026-12-30T06:09:40.966145+07:00",
+    "updated_at": "2026-12-30T06:10:06.679501+07:00",
     "_encrypted": true
    }
   },
@@ -232,7 +232,7 @@
    "research": "quick",
    "quiz_n": 5,
    "vision": "auto",
-   "chat_mode": "study"
+   "chat_mode": "standard"
   },
   "progress": {
    "days": {
