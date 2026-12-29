@@ -10,16 +10,6 @@
   }
  },
  "__traffic_log__": {
-  "2026-11-29": {
-   "visits": [
-    {
-     "time": "2026-11-29 20:43:32",
-     "label": "phát",
-     "role": "user",
-     "device": "76e0d710-385d-418c-85b5-86646827363d"
-    }
-   ]
-  },
   "2026-12-02": {
    "visits": [
     {
@@ -97,6 +87,16 @@
      "label": "phát",
      "role": "user",
      "device": "128c9c05-fff0-4a7f-ad14-28ac2fd25e3b"
+    }
+   ]
+  },
+  "2026-12-30": {
+   "visits": [
+    {
+     "time": "2026-12-30 06:09:24",
+     "label": "phát",
+     "role": "user",
+     "device": "0f529cd6-a56c-482f-a95c-1779489656f8"
     }
    ]
   }
@@ -200,7 +200,8 @@
    "8df5aeb6-e4b9-4d3d-91f1-e512f40acb53",
    "363b8d7c-3db8-4e13-bed1-399ca6ac00e1",
    "54a3471a-f2ec-452c-9dd2-a0f110048865",
-   "128c9c05-fff0-4a7f-ad14-28ac2fd25e3b"
+   "128c9c05-fff0-4a7f-ad14-28ac2fd25e3b",
+   "0f529cd6-a56c-482f-a95c-1779489656f8"
   ],
   "language": "vi",
   "terms_accepted": true,
