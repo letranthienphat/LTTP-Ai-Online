@@ -181,17 +181,7 @@
  "phát": {
   "password": "v2$e87770ab78c7b5370bd170bb7b8ae585$3d347b85f2fd5ec9a0f182d570a406e71ea71abca5db583f064f7cb49ac67920",
   "custom_instructions": "",
-  "chats": {
-   "f67842c2-72ee-4397-98b5-5d32f6a2ffe6": {
-    "title": "Nhờ canh hộ vẹt",
-    "title_ai": true,
-    "messages": "TFRUUENIQVQCRRasB8wmfTTiQhSe-KJJGA3LneqaDrRjXH_v6XOlp2oXDPKJmrMQ-jDncr1nDcHxaR1HQcsl5eRY2wPlws-6x4VONBe80rOV5C7Z1WAOzpYvH1x3U41ySfgp2d4ikgCGw942ryk08bA=",
-    "summary": "",
-    "created_at": "2026-12-30T06:09:40.943494+07:00",
-    "updated_at": "2026-12-30T06:10:06.679501+07:00",
-    "_encrypted": true
-   }
-  },
+  "chats": {},
   "remembered_devices": [
    "6ef354b0-ed60-41b8-9caa-8dd448186775",
    "e38d2a8b-bf4f-4af8-8bd3-3669c4e2993b",
